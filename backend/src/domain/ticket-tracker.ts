@@ -1,4 +1,4 @@
-import type { JiraStatus, ProjectDto } from '@identityhub/contract';
+import type { FindingOwner, JiraStatus, PersonDto, ProjectDto, Severity } from '@identityhub/contract';
 
 /** The contract's name for it; any tracker maps its statuses onto these categories. */
 export type TicketStatus = JiraStatus;
@@ -14,6 +14,9 @@ export interface NewTicket {
   tags: string[];
   /** Our id for this attempt, so findByReference can find the ticket if the create's answer is lost. */
   reference: string;
+  /** Sets the tracker's priority where the project allows it. */
+  severity: Severity;
+  owner: FindingOwner | null;
 }
 
 export interface CreatedTicket {
@@ -21,6 +24,8 @@ export interface CreatedTicket {
   url: string;
   /** Null if it couldn't be read right after the create. */
   status: TicketStatus | null;
+  /** Null without an owner. `assigned` is false when the tracker couldn't assign them. */
+  owner: { name: string; assigned: boolean } | null;
 }
 
 export interface TicketState {
@@ -33,7 +38,6 @@ export interface FoundTicket extends TicketState {
   url: string;
 }
 
-
 export interface TicketTracker {
   createTicket(ticket: NewTicket): Promise<CreatedTicket>;
   /** A deleted ticket reads as the "deleted" status, not an error. */
@@ -45,6 +49,8 @@ export interface TicketTracker {
   assertCanCreateIn(project: string): Promise<void>;
   /** The projects tickets can go into, matching the query by name or key. */
   searchProjects(query: string | undefined): Promise<ProjectDto[]>;
+  /** People a ticket in the project can be assigned to, matching the query by name or email. */
+  searchAssignable(project: string, query: string | undefined): Promise<PersonDto[]>;
 }
 
 /** Failures reach fn's caller as AppErrors worded for the project. */

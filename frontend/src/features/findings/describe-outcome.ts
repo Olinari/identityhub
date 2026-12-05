@@ -17,6 +17,10 @@ export function describeOutcome(response: CreateFindingResponse): string {
       : 'No new ticket was created; a note was already added in the last 24 hours.';
     return `${finding.issueKey} is already open${subject}. ${action} Seen ${finding.occurrenceCount} ${pluralize(finding.occurrenceCount, 'time')} so far.`;
   }
+  if (finding.owner?.assigned) return `Ticket ${finding.issueKey} created and assigned to ${finding.owner.name}.`;
+  if (finding.owner) {
+    return `Ticket ${finding.issueKey} created, but Jira couldn’t assign it to ${finding.owner.name}, so it’s unassigned.`;
+  }
   return `Ticket ${finding.issueKey} created.`;
 }
 

@@ -1,6 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createFindingSchema, type CreateFindingResponse, type FindingType, type Severity } from '@identityhub/contract';
-import { useState } from 'react';
+import {
+  createFindingSchema,
+  type CreateFindingResponse,
+  type FindingType,
+  type PersonDto,
+  type Severity,
+} from '@identityhub/contract';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { applyServerError } from '@/lib/apply-server-error';
 import { useFocusWhen } from '@/lib/use-focus-when';
@@ -39,17 +45,30 @@ export function useCreateTicketForm({ projectKey, onCreated, onClose }: UseCreat
   const errorRef = useFocusWhen<HTMLDivElement>(formError);
   const form = useForm<TicketFormValues>({ resolver: zodResolver(formSchema), defaultValues: EMPTY_FORM });
   const idempotencyKey = useIdempotencyKey(form.watch, projectKey);
+  // Outside the form values: the picker holds the person's name, the request sends only their account id.
+  const [owner, setOwnerState] = useState<PersonDto | null>(null);
+  // People are per project, so another project starts with no owner.
+  useEffect(() => setOwnerState(null), [projectKey]);
+  const setOwner = (person: PersonDto | null) => {
+    setOwnerState(person);
+    idempotencyKey.renew();
+  };
   const [title, description, identity] = useWatch({ control: form.control, name: ['title', 'description', 'identity'] });
 
   const onSubmit = form.handleSubmit((values) => {
     setFormError(null);
-    const input = createFindingSchema.parse({ projectKey, ...values });
+    const input = createFindingSchema.parse({
+      projectKey,
+      ...values,
+      owner: owner ? { accountId: owner.accountId } : undefined,
+    });
     create.mutate(
       { input, idempotencyKey: idempotencyKey.take() },
       {
         onSuccess: (response) => {
           idempotencyKey.renew();
           form.reset(EMPTY_FORM);
+          setOwnerState(null);
           onClose();
           onCreated(response);
           showOutcomeToast(response);
@@ -65,6 +84,8 @@ export function useCreateTicketForm({ projectKey, onCreated, onClose }: UseCreat
     errorRef,
     onSubmit,
     pending: create.isPending,
+    owner,
+    setOwner,
     typedText: `${title}\n${description}\n${identity}`,
   };
 }

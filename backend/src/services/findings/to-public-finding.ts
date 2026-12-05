@@ -17,6 +17,7 @@ export function toPublicFinding(record: CreatedFindingRecord): FindingDto {
     occurrenceCount: record.occurrenceCount,
     lastSeenAt: record.lastSeenAt,
     source: record.source,
+    owner: record.owner,
     createdAt: record.createdAt,
   };
 }

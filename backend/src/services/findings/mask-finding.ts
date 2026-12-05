@@ -20,6 +20,7 @@ export function maskFinding(input: CreateFindingInput): { masked: MaskedFinding;
     identity: identity?.text ?? null,
     findingType: input.findingType,
     severity: input.severity,
+    owner: input.owner ?? null,
     requestHash: sha256Hex(
       JSON.stringify([
         input.projectKey,
@@ -28,6 +29,8 @@ export function maskFinding(input: CreateFindingInput): { masked: MaskedFinding;
         identity?.text ?? null,
         input.findingType,
         input.severity,
+        // Only when given, so requests without an owner keep the hashes they were stored with.
+        ...(input.owner ? [input.owner] : []),
       ]),
     ),
   };

@@ -6,17 +6,19 @@ import { DialogFooter } from '@/components/ui/dialog';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import type { OwnerField } from '../owner-field';
 import type { CreateTicketFormState } from '../hooks/use-create-ticket-form';
 import { SecretWarning } from './secret-warning';
 import { TicketNotCreatedAlert } from './ticket-not-created-alert';
 
 export interface CreateTicketFormProps {
   state: CreateTicketFormState;
+  ownerField: OwnerField;
   onCancel: () => void;
 }
 
-export function CreateTicketForm({ state, onCancel }: CreateTicketFormProps) {
-  const { form, formError, errorRef, onSubmit, pending, typedText } = state;
+export function CreateTicketForm({ state, ownerField, onCancel }: CreateTicketFormProps) {
+  const { form, formError, errorRef, onSubmit, pending, typedText, owner, setOwner } = state;
   const { register, control, formState: { errors } } = form;
 
   return (
@@ -79,6 +81,7 @@ export function CreateTicketForm({ state, onCancel }: CreateTicketFormProps) {
             )}
           </Field>
         </div>
+        {ownerField({ value: owner, onChange: setOwner, disabled: pending })}
         <SecretWarning text={typedText} />
         {formError ? <TicketNotCreatedAlert ref={errorRef} message={formError} /> : null}
         <DialogFooter>

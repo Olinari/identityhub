@@ -1,4 +1,4 @@
-import type { ProjectDto } from '@identityhub/contract';
+import type { FindingOwner, PersonDto, ProjectDto, Severity } from '@identityhub/contract';
 import type { JiraSettings } from '../connectors/connector';
 import { AppError } from '../../errors/app-error';
 import { TicketCreateUnconfirmed } from '../../errors/ticket-create-unconfirmed';
@@ -11,11 +11,13 @@ import type {
   TicketTracker,
 } from '../../domain/ticket-tracker';
 import { findingDescriptionToAdf, textToAdf } from './adf';
-import type { IssueTypeCache } from './issue-type-cache';
-import { JiraError, type JiraClient, type JiraIssueType } from './jira-client';
+import type { CreateSetup, CreateSetupCache } from './create-setup-cache';
+import { JiraError, type JiraClient, type JiraIssueType, type JiraUser } from './jira-client';
 import { toAppError } from './jira-error-messages';
 
 const DELETED: TicketStatus = { name: 'Deleted', category: 'deleted' };
+/** Jira's default priority names. A project without the matching one simply gets no priority. */
+const PRIORITY_FOR: Record<Severity, string> = { critical: 'Highest', high: 'High', medium: 'Medium', low: 'Low' };
 /** Jira refused, so it certainly created nothing. Any other failure after sending may hide a created issue. */
 const REFUSED_STATUSES = new Set([400, 401, 403, 404, 429]);
 
@@ -24,31 +26,42 @@ export class JiraTicketTracker implements TicketTracker {
   constructor(
     private readonly client: JiraClient,
     private readonly settings: JiraSettings,
-    private readonly issueTypes: IssueTypeCache,
+    private readonly setups: CreateSetupCache,
     private readonly tenantId: string,
   ) {}
 
   async createTicket(ticket: NewTicket): Promise<CreatedTicket> {
-    const issueTypeId = await this.issueTypeFor(ticket.project);
+    const setup = await this.setupFor(ticket.project);
+    // Looked up before the create, so a lookup failure never touches a created issue.
+    const assignee = ticket.owner ? await this.findAssignable(ticket.project, ticket.owner) : null;
     let key: string;
     try {
       ({ key } = await this.client.createIssue({
         projectKey: ticket.project,
-        issueTypeId,
+        issueTypeId: setup.issueTypeId,
         summary: ticket.title,
         description: findingDescriptionToAdf(ticket.facts, ticket.description),
         labels: [...ticket.tags, referenceLabel(ticket.reference)],
+        priorityName: priorityFor(ticket.severity, setup.priorities),
       }));
     } catch (error) {
       if (error instanceof JiraError && REFUSED_STATUSES.has(error.status ?? 0)) throw error;
       throw new TicketCreateUnconfirmed(toAppError(error, { projectKey: ticket.project }));
     }
+    // Assigned after the create, through its own endpoint, so a create screen without an assignee field still works.
+    const assigned = assignee
+      ? await this.client.assignIssue(key, assignee.accountId).then(
+          () => true,
+          () => false,
+        )
+      : false;
     // The first status depends on the workflow. If this read fails, the next list load fills it in.
     const status = await this.client.getIssueSnapshot(key).then(
       (snapshot) => snapshot.status,
       () => null,
     );
-    return { key, url: this.issueUrl(key), status };
+    const owner = ticket.owner ? { name: assignee?.displayName ?? ownerLabel(ticket.owner), assigned } : null;
+    return { key, url: this.issueUrl(key), status, owner };
   }
 
   async readTicket(key: string): Promise<TicketState> {
@@ -76,16 +89,32 @@ export class JiraTicketTracker implements TicketTracker {
     return this.client.searchProjects(query);
   }
 
+  async searchAssignable(project: string, query: string | undefined): Promise<PersonDto[]> {
+    const users = await this.client.searchAssignableUsers(project, { query: query ?? '' });
+    return users.map((user) => ({ accountId: user.accountId, name: user.displayName }));
+  }
+
   async assertCanCreateIn(project: string): Promise<void> {
     chooseIssueType(project, await this.client.getCreatableIssueTypes(project));
   }
 
-  private issueTypeFor(project: string): Promise<string> {
+  private setupFor(project: string): Promise<CreateSetup> {
     const cacheKey = [this.tenantId, this.settings.siteUrl, project].join('|');
-    return this.issueTypes.get(
-      cacheKey,
-      async () => chooseIssueType(project, await this.client.getCreatableIssueTypes(project)).id,
-    );
+    return this.setups.get(cacheKey, async () => {
+      const issueTypeId = chooseIssueType(project, await this.client.getCreatableIssueTypes(project)).id;
+      // A screen Jira won't describe just means no priority; the ticket is still created.
+      const priorities = await this.client.getCreatePriorities(project, issueTypeId).catch(() => null);
+      return { issueTypeId, priorities };
+    });
+  }
+
+  /** Null when Jira doesn't know the owner or won't let them be assigned here: the ticket is then left unassigned. */
+  private async findAssignable(project: string, owner: FindingOwner): Promise<JiraUser | null> {
+    const search = 'accountId' in owner ? { accountId: owner.accountId } : { query: owner.email };
+    const users = await this.client.searchAssignableUsers(project, search).catch(() => []);
+    if ('accountId' in owner) return users.find((user) => user.accountId === owner.accountId) ?? null;
+    // An email search can also match other people by name; only a single match is taken as them.
+    return users.length === 1 ? users[0]! : null;
   }
 
   private issueUrl(key: string): string {
@@ -99,6 +128,15 @@ function chooseIssueType(project: string, types: JiraIssueType[]): JiraIssueType
   const chosen = candidates.find((type) => type.name.toLowerCase() === 'task') ?? candidates[0];
   if (!chosen) throw new AppError('rejected', 'jira_forbidden', `Your Jira account can't create issues in ${project}.`);
   return chosen;
+}
+
+function priorityFor(severity: Severity, allowed: string[] | null): string | null {
+  const wanted = PRIORITY_FOR[severity].toLowerCase();
+  return allowed?.find((name) => name.toLowerCase() === wanted) ?? null;
+}
+
+function ownerLabel(owner: FindingOwner): string {
+  return 'email' in owner ? owner.email : owner.accountId;
 }
 
 /** Ties a Jira issue to the attempt that created it, so a lost answer can be settled later. */

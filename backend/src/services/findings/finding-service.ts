@@ -263,6 +263,8 @@ export class FindingService {
           description: input.description,
           tags: ticketTags(input, options.extraLabels),
           reference: reservation.id,
+          severity: input.severity,
+          owner: input.owner,
         }),
       );
     } catch (error) {
@@ -274,6 +276,7 @@ export class FindingService {
       issueKey: created.key,
       issueUrl: created.url,
       status: created.status,
+      owner: created.owner,
       now: this.clock.now().toISOString(),
     });
 

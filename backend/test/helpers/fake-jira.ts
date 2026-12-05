@@ -54,6 +54,14 @@ export class FakeJira {
     ],
     OPS: [{ id: '10020', name: 'Story', subtask: false }],
   };
+  /** Priorities on each project's create screen. OPS has no priority field. */
+  priorities: Record<string, string[]> = { SEC: ['Highest', 'High', 'Medium', 'Low', 'Lowest'] };
+  /** People who can be assigned in every project. The app account is never offered as an owner. */
+  people = [
+    { accountId: 'acc-dana', displayName: 'Dana Levi', emailAddress: 'dana@example.com', accountType: 'atlassian', active: true },
+    { accountId: 'acc-dan', displayName: 'Dan Cohen', emailAddress: 'dan@example.com', accountType: 'atlassian', active: true },
+    { accountId: 'acc-bot', displayName: 'Deploy Bot', emailAddress: undefined, accountType: 'app', active: true },
+  ];
 
   private readonly forced: ForcedResponse[] = [];
   private readonly counters = new Map<string, number>();
@@ -169,6 +177,38 @@ export class FakeJira {
       return types
         ? { statusCode: 200, data: { issueTypes: types } }
         : { statusCode: 404, data: { errorMessages: ['No project could be found with key.'], errors: {} } };
+    }
+
+    const createFields = /^\/rest\/api\/3\/issue\/createmeta\/([^/]+)\/issuetypes\/([^/]+)$/.exec(path);
+    if (request.method === 'GET' && createFields) {
+      const priorities = this.priorities[createFields[1]!];
+      const fields = [
+        { fieldId: 'summary', required: true },
+        ...(priorities ? [{ fieldId: 'priority', required: false, allowedValues: priorities.map((name) => ({ name })) }] : []),
+      ];
+      return { statusCode: 200, data: { fields, total: fields.length } };
+    }
+
+    if (request.method === 'GET' && path === '/rest/api/3/user/assignable/search') {
+      const accountId = url.searchParams.get('accountId');
+      const query = (url.searchParams.get('query') ?? '').toLowerCase();
+      const found = this.people.filter((person) =>
+        accountId
+          ? person.accountId === accountId
+          : person.displayName.toLowerCase().includes(query) || (person.emailAddress ?? '').startsWith(query),
+      );
+      return { statusCode: 200, data: found };
+    }
+
+    const assignee = /^\/rest\/api\/3\/issue\/([^/]+)\/assignee$/.exec(path);
+    if (request.method === 'PUT' && assignee) {
+      const issue = this.issues.get(assignee[1]!);
+      if (!issue) return { statusCode: 404, data: { errorMessages: ['Issue does not exist'] } };
+      if (!this.people.some((person) => person.accountId === request.body.accountId)) {
+        return { statusCode: 400, data: { errorMessages: [], errors: { assignee: 'User cannot be assigned issues.' } } };
+      }
+      issue.fields.assignee = { accountId: request.body.accountId };
+      return { statusCode: 204, data: undefined };
     }
 
     if (request.method === 'POST' && path === '/rest/api/3/issue') {

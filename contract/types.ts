@@ -52,6 +52,12 @@ export interface ProjectDto {
   name: string;
 }
 
+/** Someone a ticket in a project can be assigned to. */
+export interface PersonDto {
+  accountId: string;
+  name: string;
+}
+
 /** Jira's own categories, plus "deleted" for an issue that no longer exists. */
 export type JiraStatusCategory = 'todo' | 'in_progress' | 'done' | 'deleted';
 
@@ -77,6 +83,8 @@ export interface FindingDto {
   occurrenceCount: number;
   lastSeenAt: string;
   source: FindingSource;
+  /** Null when no owner was given. `assigned` is false when Jira couldn't assign them. */
+  owner: { name: string; assigned: boolean } | null;
   createdAt: string;
 }
 

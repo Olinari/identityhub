@@ -12,7 +12,7 @@ import {
   useTicketCreation,
   useTicketsNavigation,
 } from '@/features/findings';
-import { ProjectName, ProjectPicker } from '@/features/jira';
+import { PersonPicker, ProjectName, ProjectPicker } from '@/features/jira';
 import { useDocumentTitle } from '@/lib/use-document-title';
 
 export default function TicketsPage() {
@@ -62,6 +62,7 @@ export default function TicketsPage() {
                     onOpenChange={creation.setDialogOpen}
                     projectKey={project}
                     projectLabel={<ProjectName projectKey={project} withKey keyOnly={!usable} />}
+                    ownerField={(field) => <PersonPicker projectKey={project} {...field} />}
                     onCreated={(response) => creation.recordOutcome(project, response)}
                   />
                 </>

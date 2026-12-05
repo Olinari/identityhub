@@ -36,7 +36,7 @@ To see tenant isolation, register a second user in a private browser window: it 
 |---|---|
 | Login, logout, secure sessions, concurrent users | Email and password; server-side sessions in an `HttpOnly`, `SameSite=Lax` cookie; every row scoped to a tenant |
 | Jira integration after login | Connectors → Jira. The token is verified with Jira before it is saved, then stored encrypted |
-| Create an NHI finding ticket | Tickets page: searchable project picker and a "Create ticket" dialog with title, description, plus optional identity, finding type and severity |
+| Create an NHI finding ticket | Tickets page: searchable project picker and a "Create ticket" dialog with title, description, plus optional identity, finding type, severity and owner (a search of the people who can be assigned in the project) |
 | Recent tickets | A table of the tickets this app created in the selected project, 10 per page, newest first: severity, title, created time and the ticket's current Jira status. Sortable, with a Refresh action, and each row opens the Jira issue in a new tab |
 | REST API | `POST /api/v1/findings` with an API key, and `GET /api/v1/findings/{id}` to check on a ticket later |
 | Bonus: NHI Blog Digest | Blog digest page: each new blog post becomes a ticket with an AI summary written with the workspace's own Anthropic key, on a schedule or with Check now |
@@ -62,7 +62,8 @@ curl -X POST http://localhost:3001/api/v1/findings \
     "description": "No activity for 180 days. Owner has left the company.",
     "identity": "svc-deploy-prod",
     "findingType": "stale",
-    "severity": "high"
+    "severity": "high",
+    "owner": { "email": "dana@example.com" }
   }'
 ```
 
@@ -73,7 +74,8 @@ curl -X POST http://localhost:3001/api/v1/findings \
 | `description` | yes | Up to 10,000 characters of plain text |
 | `identity` | no | The identity the finding is about. Sending it turns on deduplication |
 | `findingType` | no | `stale`, `overprivileged`, `expiring_credential`, `exposed_secret` or `other` (default) |
-| `severity` | no | `critical`, `high`, `medium` (default) or `low`. Added to the ticket as a label and shown in the tickets table |
+| `severity` | no | `critical`, `high`, `medium` (default) or `low`. Sets Jira's Priority (Highest, High, Medium, Low) where the project's create screen has that field, and is always added as a label |
+| `owner` | no | Who should fix it: `{ "email": "..." }`, or `{ "accountId": "..." }` for a Jira account. The ticket is assigned to them if Jira knows them and lets them be assigned in the project; otherwise it stays unassigned and names the email. The response's `finding.owner` says which (`{ "name", "assigned" }`) |
 
 The optional `Idempotency-Key` header makes a request safe to retry: the same key never creates a second ticket. A key replays only the request it was first sent with; reusing it for a different request gets 422.
 

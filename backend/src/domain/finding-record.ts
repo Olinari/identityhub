@@ -1,4 +1,4 @@
-import type { FindingSource, FindingType, JiraStatus, Severity } from '@identityhub/contract';
+import type { FindingOwner, FindingSource, FindingType, JiraStatus, Severity } from '@identityhub/contract';
 
 /** `creating`: Jira not answered yet. `unknown`: Jira never answered, so the ticket may or may not exist. */
 export type FindingState = 'creating' | 'created' | 'unknown';
@@ -21,6 +21,8 @@ export interface FindingRecord {
   lastSeenAt: string;
   lastCommentedAt: string | null;
   previousIssueKey: string | null;
+  /** Null when no owner was given, or when the ticket was found by its label after a lost answer. */
+  owner: { name: string; assigned: boolean } | null;
   status: JiraStatus | null;
   statusCheckedAt: string | null;
   source: FindingSource;
@@ -59,5 +61,6 @@ export interface MaskedFinding {
   identity: string | null;
   findingType: FindingType;
   severity: Severity;
+  owner: FindingOwner | null;
   requestHash: string;
 }

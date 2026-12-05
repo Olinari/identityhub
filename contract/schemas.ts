@@ -36,6 +36,17 @@ export const projectKeySchema = z
   .toUpperCase()
   .regex(/^[A-Z][A-Z0-9_]{1,9}$/, 'Enter a Jira project key, for example SEC');
 
+/** Who should fix it: a person picked from Jira, or an email Jira may know. */
+export const ownerSchema = z.union([
+  z.object({ accountId: z.string().trim().min(1).max(128) }).strict(),
+  z
+    .object({
+      email: z.string().trim().toLowerCase().email('Enter the owner’s email address').max(254),
+    })
+    .strict(),
+]);
+export type FindingOwner = z.infer<typeof ownerSchema>;
+
 export const createFindingSchema = z
   .object({
     projectKey: projectKeySchema,
@@ -55,6 +66,7 @@ export const createFindingSchema = z
     ),
     findingType: z.preprocess(emptyToUndefined, z.enum(FINDING_TYPES).default('other')),
     severity: z.preprocess(emptyToUndefined, z.enum(SEVERITIES).default('medium')),
+    owner: ownerSchema.optional(),
   })
   .strict();
 export type CreateFindingInput = z.infer<typeof createFindingSchema>;

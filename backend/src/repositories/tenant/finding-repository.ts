@@ -13,7 +13,8 @@ import type { CreatedFindingRecord, FindingRecord, FindingState, NewReservation 
 
 const COLUMNS = `id, tenant_id, project_key, state, state_changed_at, issue_key, issue_url, title, identity,
   finding_type, severity, fingerprint, active, occurrence_count, last_seen_at, last_commented_at,
-  previous_issue_key, jira_status_name, jira_status_category, status_checked_at, source, idempotency_key, request_hash, created_at`;
+  previous_issue_key, owner_name, owner_assigned, jira_status_name, jira_status_category, status_checked_at, source,
+  idempotency_key, request_hash, created_at`;
 
 /** A fixed table, never built from request text, so a sort parameter can't become SQL. */
 const SORT_EXPRESSIONS: Record<FindingSortField, string> = {
@@ -42,6 +43,10 @@ function toRecord(row: Record<string, unknown>): FindingRecord {
     lastSeenAt: String(row.last_seen_at),
     lastCommentedAt: text(row.last_commented_at),
     previousIssueKey: text(row.previous_issue_key),
+    owner:
+      row.owner_name === null || row.owner_name === undefined
+        ? null
+        : { name: String(row.owner_name), assigned: Number(row.owner_assigned) === 1 },
     status:
       row.jira_status_name === null || row.jira_status_name === undefined
         ? null
@@ -95,13 +100,21 @@ export class FindingRepository {
 
   confirm(
     id: string,
-    input: { issueKey: string; issueUrl: string; status: JiraStatus | null; title?: string; now: string },
+    input: {
+      issueKey: string;
+      issueUrl: string;
+      status: JiraStatus | null;
+      title?: string;
+      owner?: { name: string; assigned: boolean } | null;
+      now: string;
+    },
   ): CreatedFindingRecord {
     this.db
       .prepare(
         `UPDATE findings
             SET state = 'created', state_changed_at = ?, issue_key = ?, issue_url = ?,
-                jira_status_name = ?, jira_status_category = ?, status_checked_at = ?, title = COALESCE(?, title)
+                jira_status_name = ?, jira_status_category = ?, status_checked_at = ?, title = COALESCE(?, title),
+                owner_name = COALESCE(?, owner_name), owner_assigned = COALESCE(?, owner_assigned)
           WHERE tenant_id = ? AND id = ?`,
       )
       .run(
@@ -112,6 +125,8 @@ export class FindingRepository {
         input.status?.category ?? null,
         input.status ? input.now : null,
         input.title ?? null,
+        input.owner?.name ?? null,
+        input.owner ? (input.owner.assigned ? 1 : 0) : null,
         this.tenantId,
         id,
       );

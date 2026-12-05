@@ -29,7 +29,8 @@ What the proof of concept does, which Jira projects and fields it supports, the 
 | Description | Description, converted from plain text to Jira's document format | Required, up to 10,000 characters |
 | Identity | A header line in the description | Optional. Turns on deduplication |
 | Finding type | A header line and a label (`nhi-stale`, ...) | Optional: `stale`, `overprivileged`, `expiring_credential`, `exposed_secret`, `other` (default) |
-| Severity | A header line and a label (`severity-high`, ...) | Optional: `critical`, `high`, `medium` (default), `low`. Not Jira's priority field: priority names, and whether the field can be set on create, differ per project |
+| Severity | Priority, a header line and a label (`severity-high`, ...) | Optional: `critical`, `high`, `medium` (default), `low`, mapped to Highest, High, Medium, Low. Priority is set only where the project's create screen has the field and that name; the label is always there |
+| Owner | Assignee (and an "Owner" header line when given as an email) | Optional: an email, or a Jira account picked in the app. Looked up among the people who can be assigned in the project, assigned right after the create. An owner Jira doesn't know leaves the ticket unassigned, never uncreated |
 | Origin | The label `identityhub-nhi` and a "Reported by" line | So the Jira side can tell where a ticket came from |
 
 Not supported: projects that require extra custom fields on create. The error names the missing fields instead of failing silently.

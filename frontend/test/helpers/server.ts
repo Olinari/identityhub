@@ -65,6 +65,7 @@ export function makeFinding(overrides: Partial<FindingDto> = {}): FindingDto {
     occurrenceCount: 1,
     lastSeenAt: minutesAgo(3),
     source: 'ui',
+    owner: null,
     createdAt: minutesAgo(3),
     ...overrides,
   };

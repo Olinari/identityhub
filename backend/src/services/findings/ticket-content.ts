@@ -19,6 +19,7 @@ export function ticketFacts(
   if (finding.identity) facts.push(['Identity', finding.identity]);
   facts.push(['Finding type', FINDING_TYPE_LABELS[finding.findingType]]);
   facts.push(['Severity', SEVERITY_LABELS[finding.severity]]);
+  if (finding.owner && 'email' in finding.owner) facts.push(['Owner', finding.owner.email]);
   facts.push(['Reported by', `${describeActor(report.actor)}${REPORTED_THROUGH[report.source]}`]);
   if (report.previousIssueKey) facts.push(['Previously tracked in', `${report.previousIssueKey} (closed)`]);
   facts.push(...(report.extraFacts ?? []));
@@ -29,7 +30,7 @@ export function ticketTags(finding: MaskedFinding, extraTags: string[] = []): st
   return [
     BASE_TAG,
     `nhi-${finding.findingType.replace(/_/g, '-')}`,
-    // A tag, not the tracker's priority field: priority names and screens differ per project.
+    // Also a tag: the priority field is set only where the project's create screen has it.
     `severity-${finding.severity}`,
     ...extraTags,
   ];

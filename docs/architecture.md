@@ -80,7 +80,7 @@ The frontend's internal structure is in [frontend.md](frontend.md).
 - Errors are domain errors: an `AppError` has a kind (`not_found`, `conflict`, `rejected`, `upstream_failed`, …), a code and a message for a person, but no HTTP status. `routes/error-handler.ts` turns a kind into a status in one table, so `domain/` knows nothing about HTTP.
 - Both entry points (browser session and API key) resolve to the same `TenantContext { tenantId, actor }` and call the same `FindingService.create()`, through one shared handler (`routes/findings/handlers/create-finding.ts`). The UI and the public API cannot drift apart; their route files differ only in what each caller needs, such as the public API's scopes and `Location` header.
 - Tenant data is reached only through repositories bound to one workspace (`repositories/tenant/`): a service asks for `findings(tenantId)` and gets a repository whose every query is filtered by that workspace, with no method taking a tenant id. Code above the repositories can't forget the workspace or pass the wrong one. The few queries that run before a workspace is known (login, session, API key lookup) or across workspaces (which are due for the digest, the shared summary cache) live apart in `repositories/system/`, so anything that crosses workspaces is visible in review. Services stay shared, since they hold caches, and get a factory per repository from `repositories/build-repositories.ts`.
-- `FindingService` talks to a `TicketTracker` (`domain/ticket-tracker.ts`): create a ticket, read its status, find it by our reference, add a comment, check a project accepts tickets, and search projects for the pickers (through `ProjectService`, so no route touches Jira). It contains no Jira words. `JiraTicketTracker` is the Jira adapter: it chooses and caches the issue type, builds Jira's document format, maps tags to labels, and treats a 404 as deleted. A create that was sent but not answered comes back as `TicketCreateUnconfirmed`, so the service can tell "refused, nothing exists" from "maybe created" without knowing Jira's errors. A second tracker would be one more adapter and one more connector.
+- `FindingService` talks to a `TicketTracker` (`domain/ticket-tracker.ts`): create a ticket, read its status, find it by our reference, add a comment, check a project accepts tickets, and search projects and assignable people for the pickers (through `ProjectService`, so no route touches Jira). It contains no Jira words. `JiraTicketTracker` is the Jira adapter: it chooses and caches the issue type and the priorities the create screen accepts, maps severity to Priority, looks up the owner and assigns them after the create, builds Jira's document format, maps tags to labels, and treats a 404 as deleted. A create that was sent but not answered comes back as `TicketCreateUnconfirmed`, so the service can tell "refused, nothing exists" from "maybe created" without knowing Jira's errors. A second tracker would be one more adapter and one more connector.
 - `JiraClient` is the only code that talks to Jira. It knows Jira's REST API and nothing about findings or tenants. `jira-error-messages.ts` turns Jira's refusals into the messages users read; connecting has its own wording, in the Jira connector, because that form needs to say which field is wrong.
 - `AnthropicApi` (`src/integrations/anthropic/`) is the only code that calls Anthropic, and the only code that imports its SDK.
 - Credentials for outside services are only touched by `ConnectionService`, which hands out ready clients (below).
@@ -95,7 +95,7 @@ The frontend's internal structure is in [frontend.md](frontend.md).
 | `sessions` | id_hash, user_id, tenant_id, created_at, expires_at, last_seen_at |
 | `connections` | tenant_id + provider (`jira`/`anthropic`, unique together), settings (the service's non-secret details, JSON), secret_enc, status (`active`/`invalid`), verified_at, created_by |
 | `api_keys` | id, tenant_id, name, prefix, key_hash, scopes, allowed_projects, expires_at, created_by, last_used_at, revoked_at |
-| `findings` | id, tenant_id, project_key, state (`creating`/`created`/`unknown`), state_changed_at, issue_key, issue_url (set once Jira confirms), title, identity, finding_type, fingerprint, active, occurrence_count, last_seen_at, last_commented_at, previous_issue_key, severity, jira_status_name, jira_status_category, status_checked_at, source (`ui`/`api`/`digest`), created_by_user_id, created_by_api_key_id, idempotency_key, request_hash, created_at |
+| `findings` | id, tenant_id, project_key, state (`creating`/`created`/`unknown`), state_changed_at, issue_key, issue_url (set once Jira confirms), title, identity, finding_type, fingerprint, active, occurrence_count, last_seen_at, last_commented_at, previous_issue_key, owner_name, owner_assigned, severity, jira_status_name, jira_status_category, status_checked_at, source (`ui`/`api`/`digest`), created_by_user_id, created_by_api_key_id, idempotency_key, request_hash, created_at |
 | `digest_settings` | tenant_id (unique), enabled, project_key, updated_by, updated_at, and the last check: when, outcome, post, issue, error |
 | `digest_summaries` | post_url + model + prompt_version (unique), summary, created_at. No tenant_id: summaries of public posts, shared by every workspace |
 
@@ -143,15 +143,16 @@ Idempotency-Key: <optional, up to 255 chars>
   "description": "...",
   "identity": "svc-deploy-prod",
   "findingType": "stale",
-  "severity": "high"
+  "severity": "high",
+  "owner": { "email": "dana@example.com" }
 }
 ```
 
-`identity`, `findingType` and `severity` are optional. Sending `identity` turns on deduplication.
+`identity`, `findingType`, `severity` and `owner` are optional. Sending `identity` turns on deduplication. `owner` is `{ "email" }` or `{ "accountId" }`.
 
 | Status | When |
 |---|---|
-| 201 | Created, with a `Location` header for looking it up later. Body: `finding` (id, issueKey, issueUrl, projectKey, title, identity, findingType, severity, status, occurrenceCount, lastSeenAt, source, createdAt), `deduplicated`, `replayed`, `commentAdded`, `redactions` |
+| 201 | Created, with a `Location` header for looking it up later. Body: `finding` (id, issueKey, issueUrl, projectKey, title, identity, findingType, severity, status, occurrenceCount, lastSeenAt, source, owner, createdAt), `deduplicated`, `replayed`, `commentAdded`, `redactions` |
 | 200 | Same body, no new ticket: a repeat of an open finding (`"deduplicated": true`) or the same `Idempotency-Key` seen before (`"replayed": true`) |
 | 400 | Malformed JSON or failed validation, with per-field details |
 | 401 | Missing, unknown, expired or revoked key |

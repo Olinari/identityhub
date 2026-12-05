@@ -17,6 +17,11 @@ export interface JiraIssueType {
   name: string;
   subtask: boolean;
 }
+export interface JiraUser {
+  accountId: string;
+  displayName: string;
+}
+
 export type JiraFailureKind = 'http' | 'timeout' | 'network';
 
 export class JiraError extends Error {
@@ -75,12 +80,47 @@ export class JiraClient {
     return (body.issueTypes ?? []).map(({ id, name, subtask }) => ({ id, name, subtask: Boolean(subtask) }));
   }
 
+  /** The priority names the project's create screen accepts, or null when the screen has no priority field. */
+  async getCreatePriorities(projectKey: string, issueTypeId: string): Promise<string[] | null> {
+    const body = await this.request<{
+      fields?: { fieldId?: string; allowedValues?: { name?: string }[] }[];
+      values?: { fieldId?: string; allowedValues?: { name?: string }[] }[];
+    }>(
+      'GET',
+      `/rest/api/3/issue/createmeta/${encodeURIComponent(projectKey)}/issuetypes/${encodeURIComponent(issueTypeId)}?maxResults=200`,
+    );
+    const priority = (body.fields ?? body.values ?? []).find((field) => field.fieldId === 'priority');
+    if (!priority) return null;
+    return (priority.allowedValues ?? []).flatMap((value) => (value.name ? [value.name] : []));
+  }
+
+  /** People who can be assigned issues in the project: a person's name or email as the query, or one account id. */
+  async searchAssignableUsers(projectKey: string, search: { query: string } | { accountId: string }): Promise<JiraUser[]> {
+    const params = new URLSearchParams({ project: projectKey, maxResults: '20' });
+    if ('accountId' in search) params.set('accountId', search.accountId);
+    else if (search.query) params.set('query', search.query);
+    const body = await this.request<
+      { accountId?: string; displayName?: string; accountType?: string; active?: boolean }[] | undefined
+    >('GET', `/rest/api/3/user/assignable/search?${params.toString()}`);
+    // Apps and deactivated people can't own a finding.
+    return (body ?? []).flatMap((user) =>
+      user.accountId && user.accountType === 'atlassian' && user.active !== false
+        ? [{ accountId: user.accountId, displayName: user.displayName ?? user.accountId }]
+        : [],
+    );
+  }
+
+  async assignIssue(issueKey: string, accountId: string): Promise<void> {
+    await this.request('PUT', `/rest/api/3/issue/${encodeURIComponent(issueKey)}/assignee`, { accountId });
+  }
+
   async createIssue(input: {
     projectKey: string;
     issueTypeId: string;
     summary: string;
     description: AdfDocument;
     labels: string[];
+    priorityName: string | null;
   }): Promise<{ key: string }> {
     const body = await this.request<{ key: string }>('POST', '/rest/api/3/issue', {
       fields: {
@@ -89,6 +129,7 @@ export class JiraClient {
         summary: input.summary,
         description: input.description,
         labels: input.labels,
+        ...(input.priorityName ? { priority: { name: input.priorityName } } : {}),
       },
     });
     // A success without a readable key (a proxy's HTML page, a cut-off body): the issue may exist, unnamed.
@@ -127,7 +168,7 @@ export class JiraClient {
     await this.request('POST', `/rest/api/3/issue/${encodeURIComponent(issueKey)}/comment`, { body });
   }
 
-  private async request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
+  private async request<T>(method: 'GET' | 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
     const { siteUrl, email, apiToken } = this.credentials;
     let response;
     let text: string;

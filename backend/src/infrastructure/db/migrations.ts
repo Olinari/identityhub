@@ -134,4 +134,12 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: '002_finding_owner',
+    sql: `
+      -- Who a ticket went to, as Jira named them, and whether Jira let us assign them.
+      ALTER TABLE findings ADD COLUMN owner_name TEXT;
+      ALTER TABLE findings ADD COLUMN owner_assigned INTEGER;
+    `,
+  },
 ];
