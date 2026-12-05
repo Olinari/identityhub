@@ -5,7 +5,6 @@ import { authKeys, useSession, type LoginRedirectState } from '@/features/auth';
 import { AppShell } from './app-shell';
 import { PageSkeleton } from './page-skeleton';
 
-/** The single place that sends the user to login: on first load, after logout, and when the session expires. */
 export function AuthGate() {
   const session = useSession();
   const location = useLocation();
@@ -21,7 +20,6 @@ export function AuthGate() {
 
   return (
     <AppShell session={session}>
-      {/* Pages are lazy-loaded; this covers the moment their code is fetched. */}
       <Suspense fallback={<PageSkeleton />}>
         <Outlet />
       </Suspense>

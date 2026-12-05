@@ -57,7 +57,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     reply.header('referrer-policy', 'no-referrer');
   });
 
-  //Web App API
+  // Register Web App API
   await app.register(
     async (web) => {
       // CSRF, on top of SameSite=Lax, Ensure state changes come from our own origin.
