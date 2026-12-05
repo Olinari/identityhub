@@ -50,7 +50,7 @@ A workspace per registration, one user each. Every row is scoped to a workspace.
 - OAuth 2.0 for Jira; Jira Data Center
 - Invitations, roles, several users per workspace
 - Password reset, email verification, MFA
-- Project-specific required fields, Jira priority, assignee
+- Project-specific required fields
 - An audit log; rotation of the encryption key
 - Closing a ticket automatically when a scanner stops reporting the finding
 - Detecting secrets that have no recognizable format

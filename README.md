@@ -189,7 +189,8 @@ The full reasoning is in [docs/design.md](docs/design.md) and [docs/scope.md](do
 - **A workspace per registration.** Every table carries a tenant id, and tenant data is reached only through repositories bound to one workspace, so tenant isolation is structural. Invitations and roles are not built; the schema allows several users per tenant.
 - **A ticket's row is saved before Jira is called, and confirmed after.** Creating a ticket writes to Jira and to the database, and either can fail in between. Saving the intent first means a lost answer from Jira or a crash can't leave a ticket IdentityHub doesn't know about, or let a retry create a second one. An unconfirmed attempt is settled by searching Jira for a reference label the issue carries. See [docs/design.md](docs/design.md#creating-a-ticket-the-intent-is-saved-first).
 - **Which tickets to list comes from IdentityHub's own database; their status and title come from Jira.** The database is exactly "tickets created from this app", is isolated per tenant, and shows a new ticket immediately (Jira's search index lags). Status and title are read from Jira for the rows on screen and cached. If Jira is unreachable the table stays, marked as possibly out of date.
-- **Severity is a label, not Jira's priority.** Priority names, and whether the field can be set on create, differ per Jira project.
+- **Severity sets Jira's Priority only where the project allows it.** Priority names, and whether the field can be set on create, differ per Jira project, so the app reads the create screen and sets Highest, High, Medium or Low only if that field and name exist. The severity is always added as a label too.
+- **The owner never blocks a ticket.** The owner is looked up among the people who can be assigned in the project and assigned right after the create. If Jira doesn't know them, the ticket is still created, unassigned, with the owner's email written in it.
 - **Issue type.** `Task` if the project has it, otherwise the project's first non-subtask type. Projects that require extra custom fields are not supported, and the error names the missing fields.
 - **No native dependencies.** SQLite is Node's built-in `node:sqlite` and passwords are hashed with scrypt from Node's standard library, so `npm install` never compiles anything.
 - **The blog digest's source** is assumed to be the Oasis Security blog (`BLOG_URL` changes it).
@@ -200,7 +201,7 @@ The full reasoning is in [docs/design.md](docs/design.md) and [docs/scope.md](do
 - OAuth 2.0 for Jira; Jira Data Center
 - Invitations, roles, more than one user per workspace
 - Password reset, email verification, MFA
-- Project-specific required fields, Jira priority, assignee
+- Project-specific required fields
 - An audit log; rotation of the encryption key
 - Closing a ticket automatically when a scanner stops reporting it
 - Detecting secrets that have no recognizable format
