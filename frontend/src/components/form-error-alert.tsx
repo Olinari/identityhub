@@ -1,0 +1,12 @@
+import { CircleAlert } from 'lucide-react';
+import { Alert, AlertDescription } from './ui/alert';
+
+export function FormErrorAlert({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <Alert variant="destructive" role="alert">
+      <CircleAlert aria-hidden="true" />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
+  );
+}
