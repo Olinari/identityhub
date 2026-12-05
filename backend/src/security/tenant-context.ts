@@ -6,7 +6,6 @@ export type Actor =
 export interface TenantContext {
   tenantId: string;
   actor: Actor;
-  /** null means any project. Users are never restricted. */
   allowedProjects: string[] | null;
 }
 

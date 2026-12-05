@@ -8,7 +8,6 @@ export interface BlogPost {
 }
 
 export interface BlogSource {
-  /** Newest first. */
   fetchRecentPosts(): Promise<BlogPost[]>;
 }
 
