@@ -17,7 +17,6 @@ import { scheduleTask } from './scheduler';
 import { scheduledTasks } from './scheduled-tasks';
 import { buildServices } from './services/build-services';
 
-/** Jira, the blog and Anthropic are reached over the network, where tests fake them. */
 export interface AppDeps {
   config: Config;
   db: Db;
@@ -58,9 +57,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     reply.header('referrer-policy', 'no-referrer');
   });
 
+  //Web App API
   await app.register(
     async (web) => {
-      // CSRF, on top of SameSite=Lax and JSON-only bodies: state changes must come from our own origin.
+      // CSRF, on top of SameSite=Lax, Ensure state changes come from our own origin.
       web.addHook('onRequest', async (request) => {
         if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return;
         const origin = request.headers.origin;
@@ -71,8 +71,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
         if (crossSite) throw errors.forbiddenOrigin();
       });
 
+      //Auth Routes
       registerAuthRoutes(web, routeDeps);
 
+      //Login Gate
       await web.register(async (signedIn) => {
         signedIn.addHook('preHandler', async (request) => {
           const session = services.auth.resolve(readSessionCookie(request));
@@ -91,6 +93,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   for (const task of scheduledTasks(services, config)) scheduleTask(app, task);
 
+  //Register Public API
   await app.register(
     async (publicApi) => {
       publicApi.addHook('preHandler', async (request) => {
