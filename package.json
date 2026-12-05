@@ -1,0 +1,27 @@
+{
+  "name": "identityhub",
+  "private": true,
+  "version": "0.1.0",
+  "description": "IdentityHub – report NHI findings to Jira (proof of concept)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "workspaces": [
+    "contract",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "bootstrap": "node scripts/bootstrap.mjs",
+    "predev": "npm run bootstrap",
+    "dev": "concurrently -k -n backend,frontend -c blue,green \"npm run dev -w @identityhub/backend\" \"npm run dev -w @identityhub/frontend\"",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2"
+  }
+}

@@ -1,0 +1,38 @@
+# dependencies
+node_modules/
+
+# build output
+dist/
+build/
+coverage/
+
+# secrets and local config
+.env
+.env.*
+!.env.example
+
+# local database
+*.db
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# editor and OS
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# local data (SQLite database and its WAL files)
+data/
+
+# local tool settings
+.claude/
+
+# exported PDFs
+docs/*.pdf
+
+# personal interview prep, not part of the submission
+presentation/
+QA.md
